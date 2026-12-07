@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lantern Before Dawn — a point-and-click adventure</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: #14101d;
+    font-family: Georgia, 'Times New Roman', serif; color: #f3e9d2;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  header {
+    width: 960px; max-width: 96vw; display: flex; align-items: baseline;
+    justify-content: space-between; padding: 10px 4px 6px;
+  }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: 1px; color: #ffd98a; font-weight: normal; }
+  header .sub { font-size: 13px; color: #b9a98c; font-style: italic; }
+  header .btns { display: flex; gap: 6px; }
+  button {
+    font-family: inherit; cursor: pointer; border: 1px solid #6b5a3e; border-radius: 6px;
+    background: #2b2118; color: #f3e9d2; padding: 5px 10px; font-size: 13px;
+  }
+  button:hover { background: #3d2f1f; border-color: #ffd98a; }
+  button:disabled { opacity: .45; cursor: default; }
+  #stage { position: relative; width: 960px; max-width: 96vw; }
+  canvas {
+    display: block; width: 100%; height: auto; border: 2px solid #6b5a3e; border-radius: 8px;
+    background: #1c1626; cursor: default;
+  }
+  #tooltip {
+    position: absolute; display: none; pointer-events: none; z-index: 5;
+    background: rgba(20, 14, 8, .92); color: #ffe9b0; border: 1px solid #a8874f;
+    border-radius: 5px; padding: 3px 8px; font-size: 13px; white-space: nowrap;
+  }
+  #dialogue {
+    width: 960px; max-width: 96vw; min-height: 64px; margin-top: 8px;
+    background: #241b12; border: 1px solid #6b5a3e; border-radius: 8px;
+    padding: 10px 14px; cursor: pointer;
+  }
+  #dialogue .speaker { color: #ffd98a; font-weight: bold; font-size: 14px; }
+  #dialogue .text { font-size: 15px; line-height: 1.45; margin-top: 2px; }
+  #dialogue .hint { font-size: 12px; color: #8d7d61; margin-top: 4px; font-style: italic; }
+  #inventory {
+    width: 960px; max-width: 96vw; margin-top: 8px; background: #1d160e;
+    border: 1px solid #6b5a3e; border-radius: 8px; padding: 8px 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  #inventory .label { font-size: 13px; color: #b9a98c; font-style: italic; margin-right: 2px; }
+  .slot {
+    width: 64px; height: 64px; border: 1px solid #5a4a30; border-radius: 8px;
+    background: #2b2118; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; cursor: pointer; position: relative; padding: 2px;
+  }
+  .slot.empty { cursor: default; opacity: .55; }
+  .slot .icon { font-size: 26px; line-height: 1; }
+  .slot .name { font-size: 10px; color: #d8c9a8; text-align: center; margin-top: 3px; line-height: 1.1; }
+  .slot.selected { border-color: #ffd98a; box-shadow: 0 0 0 2px #ffd98a66, 0 0 12px #ffd98a55; }
+  .slot:hover:not(.empty) { border-color: #ffd98a; }
+  #objective {
+    width: 960px; max-width: 96vw; margin-top: 8px; font-size: 13px; color: #b9a98c;
+    display: flex; justify-content: space-between; padding: 0 4px 14px;
+  }
+  #objective .keys { color: #8d7d61; }
+  .overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(10, 6, 16, .72); border-radius: 8px; z-index: 10;
+  }
+  .overlay.open { display: flex; }
+  .panel {
+    background: #2b2118; border: 1px solid #a8874f; border-radius: 10px; padding: 20px 24px;
+    max-width: 520px; text-align: center; box-shadow: 0 8px 40px #000a;
+  }
+  .panel h2 { margin: 0 0 8px; color: #ffd98a; font-weight: normal; }
+  .panel p { font-size: 15px; line-height: 1.5; margin: 8px 0; }
+  .panel .time { font-size: 44px; color: #ffe9b0; letter-spacing: 4px; margin: 10px 0; }
+  .panel .row { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+  .panel .row button { font-size: 15px; padding: 7px 14px; }
+  .panel .note { font-size: 13px; color: #b9a98c; font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>The Lantern Before Dawn</h1>
+    <div class="sub">a point-and-click adventure · Sable, apprentice of the Silver Teapot tea house</div>
+  </div>
+  <div class="btns">
+    <button id="btn-hint" type="button">Hint (H)</button>
+    <button id="btn-mute" type="button">Sound: on (M)</button>
+    <button id="btn-restart" type="button">Restart (R)</button>
+  </div>
+</header>
+
+<div id="stage">
+  <canvas id="game" width="960" height="540"></canvas>
+  <div id="tooltip"></div>
+
+  <div class="overlay" id="clock-modal">
+    <div class="panel">
+      <h2>The Tinker's Clock</h2>
+      <p>Two brass hands, stiff with age. Elder Bram's note says the wall safe opens when the clock shows the hour the moth lands — <b>six o'clock</b>.</p>
+      <div class="time"><span id="clock-readout">12:00</span></div>
+      <div class="row">
+        <button id="clock-hour-minus" type="button">− hour</button>
+        <button id="clock-hour-plus" type="button">+ hour</button>
+        <button id="clock-minute-minus" type="button">− 5 min</button>
+        <button id="clock-minute-plus" type="button">+ 5 min</button>
+      </div>
+      <div class="row">
+        <button id="clock-try" type="button">Try the safe</button>
+        <button id="clock-close" type="button">Step away</button>
+      </div>
+      <p class="note" id="clock-note">Set the clock, then try the safe.</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="ending-modal">
+    <div class="panel">
+      <h2>Dawn breaks over the valley</h2>
+      <p id="ending-text">The festival lantern burns gold above the tea house. Fireflies drift home, the first festival drums wake the street, and Sable — who only ever made tea — lit the dawn.</p>
+      <p class="note" id="ending-stats"></p>
+      <div class="row"><button id="btn-again" type="button">Play again</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="dialogue" title="Click to dismiss">
+  <div class="speaker" id="dlg-speaker">Sable</div>
+  <div class="text" id="dlg-text"></div>
+  <div class="hint">Click a glowing spot to explore it · click an inventory item, then a spot, to use it · ← → change rooms</div>
+</div>
+
+<div id="inventory"><span class="label">Satchel:</span></div>
+
+<div id="objective">
+  <span id="objective-text">Light the festival lantern before dawn.</span>
+  <span class="keys">Mouse to explore · 1–6 select item · Esc deselect · M mute · H hint · R restart</span>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
